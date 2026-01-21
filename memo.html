@@ -1,0 +1,133 @@
+
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Skibidi Sigma Memory</title>
+<style>
+    body {
+        margin: 0;
+        font-family: 'Comic Sans MS', cursive, sans-serif;
+        background: linear-gradient(135deg, #ff416c, #ff4b2b);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        min-height: 100vh;
+        color: #fff;
+    }
+    h1 {
+        margin: 20px;
+        text-shadow: 2px 2px #000;
+    }
+    #game-board {
+        display: grid;
+        grid-template-columns: repeat(4, 100px);
+        grid-gap: 15px;
+        margin-top: 20px;
+    }
+    .card {
+        width: 100px;
+        height: 100px;
+        background-color: #222;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 50px;
+        border-radius: 15px;
+        cursor: pointer;
+        transform: rotateY(0deg);
+        transition: transform 0.5s, background-color 0.3s;
+        user-select: none;
+    }
+    .card.flipped {
+        background-color: #fff;
+        color: #000;
+        transform: rotateY(180deg);
+    }
+    .card.matched {
+        background-color: limegreen;
+        color: #000;
+        transform: scale(1.1);
+    }
+    #score {
+        margin-top: 20px;
+        font-size: 24px;
+    }
+</style>
+</head>
+<body>
+<h1>Skibidi Sigma Memory</h1>
+<div id="game-board"></div>
+<div id="score">Ruchy: 0</div>
+
+<script>
+const board = document.getElementById('game-board');
+const scoreEl = document.getElementById('score');
+const emojis = ['🕺','🕴️','💀','👽','🤡','😎','🔥','🎵'];
+let cardsArray = [...emojis, ...emojis];
+let firstCard = null;
+let secondCard = null;
+let lockBoard = false;
+let moves = 0;
+
+// Shuffle cards
+cardsArray.sort(() => Math.random() - 0.5);
+
+// Create cards
+cardsArray.forEach(emoji => {
+    const card = document.createElement('div');
+    card.classList.add('card');
+    card.dataset.emoji = emoji;
+    card.addEventListener('click', flipCard);
+    board.appendChild(card);
+});
+
+function flipCard() {
+    if (lockBoard || this === firstCard || this.classList.contains('matched')) return;
+    this.classList.add('flipped');
+    this.textContent = this.dataset.emoji;
+
+    if (!firstCard) {
+        firstCard = this;
+        return;
+    }
+    secondCard = this;
+    moves++;
+    scoreEl.textContent = `Ruchy: ${moves}`;
+
+    checkMatch();
+}
+
+function checkMatch() {
+    if (firstCard.dataset.emoji === secondCard.dataset.emoji) {
+        firstCard.classList.add('matched');
+        secondCard.classList.add('matched');
+        resetBoard();
+    } else {
+        lockBoard = true;
+        setTimeout(() => {
+            firstCard.classList.remove('flipped');
+            secondCard.classList.remove('flipped');
+            firstCard.textContent = '';
+            secondCard.textContent = '';
+            resetBoard();
+        }, 1000);
+    }
+}
+
+function resetBoard() {
+    [firstCard, secondCard, lockBoard] = [null, null, false];
+}
+
+// Bonus: efekt rizz przy kliknięciu
+board.addEventListener('click', e => {
+    if (e.target.classList.contains('card')) {
+        e.target.style.transform += ' rotate(10deg)';
+        setTimeout(() => { e.target.style.transform = e.target.style.transform.replace(' rotate(10deg)',''); }, 150);
+    }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Epic Clicker — Duża wersja</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#7dd3fc; --muted:#94a3b8; --glass: rgba(255,255,255,0.03);
+      --success:#10b981; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, system-ui, Arial, sans-serif;background:linear-gradient(180deg,var(--bg),#061029);color:#e6eef8;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:24px}
+    .app{width:1100px;max-width:98%;display:grid;grid-template-columns:1fr 360px;gap:20px}
+
+    /* Main panel */
+    .panel{background:linear-gradient(180deg,var(--card),#071124);border-radius:14px;padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.8);}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .title{font-size:20px;font-weight:700;display:flex;gap:10px;align-items:center}
+    .currency{font-size:32px;font-weight:800}
+    .sub{color:var(--muted);font-size:13px}
+
+    .main-area{display:flex;gap:18px;align-items:center}
+    .click-box{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;border-radius:12px;background:var(--glass);border:1px solid rgba(125,211,252,0.06)}
+    #bigBtn{width:220px;height:220px;border-radius:50%;font-size:20px;border:none;cursor:pointer;background:linear-gradient(180deg,#60a5fa,#0284c7);box-shadow:0 14px 30px rgba(2,6,23,0.6);display:flex;align-items:center;justify-content:center;color:#021124;font-weight:800;transition:transform .08s ease}
+    #bigBtn:active{transform:scale(.96)}
+
+    .info{width:340px;padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border:1px solid rgba(125,211,252,0.04)}
+    .info .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,0.02)}
+
+    /* Shop */
+    .shop{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+    .item{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    .item h4{margin:0;font-size:15px}
+    .item .meta{font-size:13px;color:var(--muted)}
+    .item button{margin-top:8px;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+
+    /* Right column */
+    .side{display:flex;flex-direction:column;gap:12px}
+    .card{padding:14px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border:1px solid rgba(255,255,255,0.03)}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .stat{padding:8px;border-radius:8px;background:rgba(255,255,255,0.01)}
+
+    /* Progress / achievements */
+    .bar{height:10px;background:rgba(255,255,255,0.03);border-radius:6px;overflow:hidden}
+    .bar > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#60a5fa)}
+
+    /* Footer controls */
+    .controls{display:flex;gap:8px;margin-top:8px}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:var(--muted);cursor:pointer}
+    .btn-primary{background:var(--accent);border:none;padding:8px;border-radius:8px;color:#022;cursor:pointer}
+
+    /* Responsive */
+    @media (max-width:980px){.app{grid-template-columns:1fr} .info{width:100%}}
+
+    /* small animations */
+    .float{position:absolute;pointer-events:none;font-weight:700;transform:translateY(0);opacity:1;transition:transform 700ms cubic-bezier(.2,.9,.3,1),opacity 700ms}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <div class="header">
+        <div class="title">Epic Clicker — Wielka wersja <span class="sub">(progres, sklep, prestiż, zapisy)</span></div>
+        <div>
+          <div class="currency" id="currency">0</div>
+          <div class="sub">Kryształy</div>
+        </div>
+      </div>
+
+      <div class="main-area">
+        <div class="click-box" style="position:relative;">
+          <button id="bigBtn">Kliknij!</button>
+          <div style="margin-top:12px;color:var(--muted);">+<span id="perClickShow">1</span> za klik</div>
+        </div>
+
+        <div class="info">
+          <div class="row"><div>Przychód na 1s</div><div id="perSec">0</div></div>
+          <div class="row"><div>Wszystkie kliki</div><div id="totalClicks">0</div></div>
+          <div class="row"><div>Prestige level</div><div id="prestige">0</div></div>
+
+          <div style="margin-top:10px;font-weight:700">Sklep</div>
+          <div class="shop" id="shop"></div>
+
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <button class="btn-ghost" id="exportBtn">Eksportuj</button>
+            <button class="btn-ghost" id="importBtn">Import</button>
+            <button class="btn-primary" id="resetBtn">Reset</button>
+          </div>
+
+        </div>
+      </div>
+
+      <div style="margin-top:16px" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>Osiągnięcia</strong><div class="sub" id="achCount">0/6</div></div>
+        <div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap" id="achievements"></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>Statystyki</strong><div class="sub">Szczegóły</div></div>
+        <div class="stats" style="margin-top:10px">
+          <div class="stat">Najwięcej w ciągu 1s<br><strong id="bestPerSec">0</strong></div>
+          <div class="stat">Całkowite zarobki<br><strong id="lifetime">0</strong></div>
+          <div class="stat">Kupione itemy<br><strong id="boughtCount">0</strong></div>
+          <div class="stat">Offline zarobek<br><strong id="offlineEarn">0</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>Prestige</strong><div class="sub">Zresetuj by zyskać boost</div></div>
+        <div style="margin-top:8px">Prestige daje +<span id="prestigeBoost">0</span>% do wszystkich przychodów na każde prestige level.</div>
+        <div class="controls"><button class="btn-ghost" id="calcPrestige">Oblicz</button><button class="btn-primary" id="doPrestige">Resetuj i zyskaj</button></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>Kontrola</strong><div class="sub">Skróty</div></div>
+        <div style="margin-top:8px">Spacja — klik | S — zapisz | L — załaduj</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ----------------------------
+       Core game model
+    ----------------------------*/
+    const GAME_KEY = 'epic_clicker_v1';
+
+    let state = {
+      currency: 0,
+      perClick: 1,
+      perSec: 0,
+      totalClicks: 0,
+      lifetime: 0,
+      bought: 0,
+      prestige: 0,
+      bestPerSec: 0,
+      lastSaved: Date.now(),
+      items: []
+    };
+
+    // shop template: name, baseCost, cps (passive per second), bonusPerBuy
+    const SHOP = [
+      {id:'cursor', name:'Kursor', desc:'+1 klik co 0s (statyczny perClick)', baseCost:15, type:'click', value:1, qty:0},
+      {id:'miner', name:'Kopalnia', desc:'Generuje kryształy co sekundę', baseCost:100, type:'cps', value:1, qty:0},
+      {id:'drone', name:'Dron', desc:'Szybsze kopanie', baseCost:1100, type:'cps', value:8, qty:0},
+      {id:'factory', name:'Fabryka', desc:'Masowa produkcja', baseCost:12000, type:'cps', value:47, qty:0},
+      {id:'bank', name:'Bank', desc:'Inwestuje twoje kryształy', baseCost:130000, type:'cps', value:260, qty:0},
+      {id:'temple', name:'Świątynia', desc:'Mistyczna produkcja', baseCost:1400000, type:'cps', value:1400, qty:0}
+    ];
+
+    // achievements
+    const ACHS = [
+      {id:'a1', name:'Pierwszy klik', test: s => s.totalClicks >= 1, done:false},
+      {id:'a2', name:'100 punktów', test: s => s.lifetime >= 100, done:false},
+      {id:'a3', name:'1000 zarobków', test: s => s.lifetime >= 1000, done:false},
+      {id:'a4', name:'Autoprodukcja', test: s => s.items.find(i=>i.id==='miner' && i.qty>0), done:false},
+      {id:'a5', name:'Prestige!', test: s => s.prestige >= 1, done:false},
+      {id:'a6', name:'Milioner', test: s => s.lifetime >= 1000000, done:false}
+    ];
+
+    /* ----------------------------
+       Helpers
+    ----------------------------*/
+    const $ = id => document.getElementById(id);
+
+    function format(n){
+      if(n>=1e12) return (n/1e12).toFixed(2)+'T';
+      if(n>=1e9) return (n/1e9).toFixed(2)+'B';
+      if(n>=1e6) return (n/1e6).toFixed(2)+'M';
+      if(n>=1000) return (n/1000).toFixed(2)+'k';
+      return Math.floor(n);
+    }
+
+    /* ----------------------------
+       Initialize shop & UI
+    ----------------------------*/
+    const shopNode = $('shop');
+    function renderShop(){
+      shopNode.innerHTML = '';
+      SHOP.forEach(cfg => {
+        const cost = getCost(cfg);
+        const div = document.createElement('div'); div.className='item';
+        div.innerHTML = `<h4>${cfg.name}</h4><div class="meta">${cfg.desc}</div><div style="margin-top:6px">Koszt: <strong>${format(cost)}</strong></div><button data-id="${cfg.id}">Kup</button>`;
+        shopNode.appendChild(div);
+        div.querySelector('button').onclick = ()=>buyItem(cfg.id);
+      });
+    }
+
+    function getCost(cfg){
+      // exponential cost: base * 1.15^qty
+      const qty = (state.items.find(i=>i.id===cfg.id)?.qty) || 0;
+      return Math.round(cfg.baseCost * Math.pow(1.15, qty));
+    }
+
+    function getItemState(id){
+      let it = state.items.find(i=>i.id===id);
+      if(!it){
+        const cfg = SHOP.find(s=>s.id===id);
+        it = {id:cfg.id, qty:0}; state.items.push(it);
+      }
+      return it;
+    }
+
+    function buyItem(id){
+      const cfg = SHOP.find(s=>s.id===id);
+      const cost = getCost(cfg);
+      if(state.currency < cost) { pulse(`#bigBtn`, false); return }
+      state.currency -= cost; state.lifetime += 0; // cost doesn't count to lifetime
+      const it = getItemState(id); it.qty++;
+      state.bought++;
+      // apply effect
+      if(cfg.type==='click') state.perClick += cfg.value;
+      recalcPerSec();
+      render();
+      showFloat(`-${format(cost)}`,'#bigBtn');
+    }
+
+    function recalcPerSec(){
+      let sum = 0;
+      SHOP.forEach(cfg => {
+        const it = state.items.find(i=>i.id===cfg.id);
+        if(!it) return;
+        if(cfg.type==='cps') sum += cfg.value * it.qty;
+      });
+      // apply prestige boost
+      const boost = 1 + state.prestige * 0.01 * state.prestige; // example scaling
+      state.perSec = Math.floor(sum * boost);
+      state.bestPerSec = Math.max(state.bestPerSec, state.perSec);
+    }
+
+    /* ----------------------------
+       Click & auto loop
+    ----------------------------*/
+    const bigBtn = $('bigBtn');
+    bigBtn.addEventListener('click', ()=>doClick());
+    document.body.addEventListener('keydown', e=>{
+      if(e.code==='Space'){ e.preventDefault(); doClick() }
+      if(e.key.toLowerCase()==='s') save();
+      if(e.key.toLowerCase()==='l') load();
+    });
+
+    function doClick(){
+      state.currency += state.perClick;
+      state.totalClicks++;
+      state.lifetime += state.perClick;
+      pulse('#bigBtn', true);
+      showFloat('+'+state.perClick,'#bigBtn');
+      render(); checkAch();
+    }
+
+    // small pulse animation
+    function pulse(selector, good=true){
+      const el = document.querySelector(selector);
+      if(!el) return;
+      el.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:180});
+    }
+
+    // floating text
+    function showFloat(text, targetSelector){
+      const container = document.querySelector(targetSelector).parentElement;
+      const el = document.createElement('div'); el.className='float'; el.style.right='20px'; el.style.top='10px'; el.textContent=text;
+      container.appendChild(el);
+      requestAnimationFrame(()=>{ el.style.transform='translateY(-40px)'; el.style.opacity='0' });
+      setTimeout(()=>el.remove(),700);
+    }
+
+    // game tick
+    let lastTick = Date.now();
+    function tick(){
+      const now = Date.now();
+      const dt = (now - lastTick)/1000; lastTick = now;
+      // generate perSec * dt
+      if(state.perSec>0){
+        const gain = state.perSec * dt;
+        state.currency += gain; state.lifetime += gain;
+      }
+      render();
+    }
+    setInterval(tick, 1000/2);
+
+    /* ----------------------------
+       Achievements
+    ----------------------------*/
+    function checkAch(){
+      ACHS.forEach(a=>{ if(!a.done && a.test(state)){ a.done=true; grantAch(a); } });
+      renderAchievements();
+    }
+    function grantAch(a){
+      const node = document.createElement('div'); node.className='stat'; node.style.background='#08303a'; node.style.padding='10px'; node.textContent='Osiągnięcie zdobyte: '+a.name; document.body.appendChild(node);
+      setTimeout(()=>node.remove(),2500);
+    }
+    function renderAchievements(){
+      const out = $('achievements'); out.innerHTML=''; let done=0;
+      ACHS.forEach(a=>{
+        const d = document.createElement('div'); d.className='stat'; d.style.minWidth='120px'; d.style.padding='8px'; d.style.borderRadius='8px'; d.style.background=a.done? 'linear-gradient(90deg,#065f46,#10b981)':'rgba(255,255,255,0.02)'; d.textContent = a.name; if(a.done) done++; out.appendChild(d);
+      });
+      $('achCount').textContent = done + '/' + ACHS.length;
+    }
+
+    /* ----------------------------
+       Save / Load / Offline
+    ----------------------------*/
+    function save(){
+      state.lastSaved = Date.now();
+      localStorage.setItem(GAME_KEY, JSON.stringify(state));
+      flash('Zapisano');
+    }
+    function load(){
+      const raw = localStorage.getItem(GAME_KEY); if(!raw) { flash('Brak zapisu'); return }
+      const s = JSON.parse(raw);
+      // merge safely
+      state = Object.assign(state, s);
+      // ensure items array exists
+      state.items = state.items || [];
+      recalcPerSec(); render(); flash('Wczytano');
+    }
+
+    function exportSave(){
+      const txt = btoa(JSON.stringify(state)); prompt('Skopiuj dane zapisu:', txt);
+    }
+    function importSave(){
+      const txt = prompt('Wklej zapis (kodowany Base64):');
+      if(!txt) return; try{ const s = JSON.parse(atob(txt)); state = Object.assign(state, s); recalcPerSec(); render(); flash('Import OK'); }catch(e){ flash('Błąd importu') }
+    }
+
+    function calcOffline(){
+      const raw = localStorage.getItem(GAME_KEY); if(!raw) return 0;
+      const s = JSON.parse(raw); const dt = (Date.now() - (s.lastSaved||Date.now()))/1000; const earned = (s.perSec||0) * dt; return Math.floor(earned);
+    }
+
+
+    /* ----------------------------
+       Prestige
+    ----------------------------*/
+    function calcPrestigeGain(){
+      // simple formula: floor(sqrt(lifetime)/1000)
+      return Math.floor(Math.sqrt(state.lifetime)/1000);
+    }
+    $('calcPrestige').addEventListener('click', ()=>{
+      const gain = calcPrestigeGain(); alert('Prestige gain: '+gain+' levels');
+    });
+    $('doPrestige').addEventListener('click', ()=>{
+      const gain = calcPrestigeGain(); if(gain<=0){ alert('Za mało postępów aby prestiżować'); return }
+      // reset most things, keep prestige
+      state = {
+        currency:0, perClick:1, perSec:0, totalClicks:0, lifetime:0, bought:0, prestige: state.prestige+gain, items:[], bestPerSec:0, lastSaved:Date.now()
+      };
+      recalcPerSec(); render(); flash('Prestige aktywowany: +'+gain); checkAch();
+    });
+
+    /* ----------------------------
+       UI render
+    ----------------------------*/
+    function render(){
+      $('currency').textContent = format(Math.floor(state.currency));
+      $('perClickShow').textContent = format(state.perClick);
+      $('perSec').textContent = format(Math.floor(state.perSec));
+      $('totalClicks').textContent = state.totalClicks;
+      $('lifetime').textContent = format(Math.floor(state.lifetime));
+      $('boughtCount').textContent = state.bought;
+      $('bestPerSec').textContent = format(state.bestPerSec);
+      $('prestige').textContent = state.prestige;
+      $('prestigeBoost').textContent = (state.prestige*2).toFixed(0);
+      $('offlineEarn').textContent = format(calcOffline());
+
+      // update shop buttons availability
+      SHOP.forEach(cfg=>{
+        const b = document.querySelector(`button[data-id='${cfg.id}']`);
+        if(!b) return;
+        const cost = getCost(cfg);
+        b.textContent = state.currency >= cost ? `Kup (${format(cost)})` : `Brak (${format(cost)})`;
+        b.disabled = state.currency < cost;
+      });
+
+      // stats perSec cap
+      if(state.perSec > state.bestPerSec) state.bestPerSec = state.perSec;
+
+      renderAchievements();
+    }
+
+    function flash(msg){
+      const n = document.createElement('div'); n.style.position='fixed'; n.style.left='50%'; n.style.top='20px'; n.style.transform='translateX(-50%)'; n.style.padding='8px 12px'; n.style.background='#062b3a'; n.style.border='1px solid rgba(255,255,255,0.04)'; n.style.borderRadius='8px'; n.textContent = msg; document.body.appendChild(n); setTimeout(()=>n.remove(),1400);
+    }
+
+    /* ----------------------------
+       Init & load
+    ----------------------------*/
+    document.getElementById('exportBtn').onclick = exportSave;
+    document.getElementById('importBtn').onclick = importSave;
+    document.getElementById('resetBtn').onclick = ()=>{ if(confirm('Na pewno?')) { localStorage.removeItem(GAME_KEY); location.reload(); } };
+
+    function init(){
+      // copy default shop into state for persistence
+      SHOP.forEach(s=>{
+        if(!state.items.find(i=>i.id===s.id)) state.items.push({id:s.id, qty:0});
+      });
+      renderShop();
+      // try load
+      const raw = localStorage.getItem(GAME_KEY);
+      if(raw){ load(); }
+      recalcPerSec(); render();
+      // handle offline earnings
+      const offline = calcOffline(); if(offline>0){ state.currency += offline; state.lifetime += offline; flash('Zysk offline: '+format(offline)); }
+      lastTick = Date.now();
+      // auto-save every 10s
+      setInterval(save, 10000);
+    }
+
+    init();
+  </script>
+</body>
+</html>

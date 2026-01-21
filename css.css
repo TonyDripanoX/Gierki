@@ -1,0 +1,88 @@
+body {
+    background-color: hsl(0, 0%, 7%);
+    color: #d3d3d3;
+    background-image: url(wp2626296.png);
+
+}
+
+header {
+    background-color: black;
+    display: flow-root;
+    font-size: 30px;
+}
+
+.lewo {
+    background-color: transparent;
+    display: flow-root;
+    width: 20%;
+    position: absolute;
+    height: 100%;
+    font-size: large;
+}
+
+.gierki {
+    text-align: center;
+    display: flow-root;
+    width: 80%;
+    justify-content: right;
+    float: right;
+}
+
+
+.board {
+    border-radius: 20px;
+    justify-content: center;
+    text-align: center;
+    margin: 10px;
+    border: 1px solid lightgray;
+    transition:  0,5s;
+}
+
+a {
+    text-decoration: none;
+    color: darkgray;
+}
+
+.board:hover {
+    background-color: lightgray;
+    color: black;
+}
+
+ul {
+    font-family: fantasy;
+}
+
+img {
+    border-radius: 50%;
+    height: 50px;
+    width: 50px;
+}
+
+h4 {
+    text-decoration: none;
+    font-weight: bold;
+    font-family: arial;
+}
+
+h1 {
+    font-size: 80px;
+    color:white ;
+}
+
+.dih {
+    float: left;
+}
+
+footer img {
+    opacity: 30%;
+    float: right;
+}
+
+li:hover {
+    color: red;
+    scale: 105%;
+}
+
+img:hover {
+    scale: 105%;
+}

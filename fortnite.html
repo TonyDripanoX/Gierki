@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Color Royale: Survival Biomes</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #111; user-select: none; }
+        
+        /* HUD GŁÓWNY */
+        #hud {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: none;
+        }
+
+        /* GÓRA EKRANU */
+        #top-bar {
+            position: absolute; top: 20px; right: 20px;
+            display: flex; flex-direction: column; align-items: flex-end;
+            color: #ecf0f1; text-shadow: 1px 1px 3px #000;
+        }
+        #alive-counter { font-size: 40px; font-weight: bold; }
+        .label { font-size: 14px; text-transform: uppercase; color: #bdc3c7; }
+
+        /* DÓŁ EKRANU - STATYSTYKI */
+        #stats-bar {
+            position: absolute; bottom: 30px; left: 30px;
+            display: flex; gap: 15px; color: white;
+        }
+        .stat-box {
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 5px;
+            border-left: 4px solid #fff;
+            min-width: 80px;
+        }
+        .val { font-size: 24px; font-weight: bold; display: block; }
+        .sub { font-size: 11px; color: #bbb; text-transform: uppercase; }
+
+        /* MINI-MAPA */
+        #minimap-container {
+            position: absolute; bottom: 30px; right: 30px;
+            width: 200px; height: 200px;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #7f8c8d;
+            border-radius: 50%;
+            overflow: hidden;
+        }
+        #minimap { width: 100%; height: 100%; }
+
+        /* INTERAKCJA */
+        #interaction-msg {
+            position: absolute; top: 60%; left: 50%; transform: translateX(-50%);
+            background: #f39c12; color: #000; padding: 5px 15px;
+            font-weight: bold; border-radius: 4px; display: none;
+        }
+
+        /* CELOWNIK */
+        #crosshair {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 6px; height: 6px; background: white; border-radius: 50%;
+            box-shadow: 0 0 4px black; display: none; /* Ukryty dopóki nie masz broni */
+        }
+
+        /* MENU STARTOWE */
+        #menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8)), url('https://threejs.org/examples/textures/terrain/grasslight-big.jpg'); 
+            background-size: cover;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10;
+            color: white;
+        }
+        button {
+            padding: 15px 50px; font-size: 24px; background: #27ae60; color: white;
+            border: none; cursor: pointer; border-radius: 5px; margin-top: 20px;
+            transition: 0.2s;
+        }
+        button:hover { background: #2ecc71; transform: scale(1.05); }
+
+        #loot-warning {
+            color: #e74c3c; font-weight: bold; margin-top: 10px; font-size: 18px;
+            background: rgba(0,0,0,0.8); padding: 5px 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1 style="font-size: 60px; margin-bottom: 0;">COLOR ROYALE</h1>
+        <h2 style="font-weight: normal; color: #bdc3c7;">SURVIVAL EDITION</h2>
+        <div id="loot-warning">⚠ ZACZYNASZ BEZ BRONI! ZNAJDŹ SKRZYNIĘ!</div>
+        <button onclick="startGame()">SKACZ Z BUSA</button>
+    </div>
+
+    <div id="hud">
+        <div id="top-bar">
+            <span id="alive-counter">40</span>
+            <span class="label">Żywych</span>
+        </div>
+
+        <div id="interaction-msg">Naciśnij [F], aby podnieść broń</div>
+        <div id="crosshair"></div>
+
+        <div id="stats-bar">
+            <div class="stat-box" style="border-color: #2ecc71;">
+                <span class="val" id="hp-val">100</span>
+                <span class="sub">Zdrowie</span>
+            </div>
+            <div class="stat-box" style="border-color: #f1c40f;">
+                <span class="val" id="mat-val">0</span>
+                <span class="sub">Materiały</span>
+            </div>
+            <div class="stat-box" style="border-color: #e67e22;">
+                <span class="val" id="ammo-val">--</span>
+                <span class="sub">Amunicja</span>
+            </div>
+        </div>
+
+        <div id="minimap-container">
+            <canvas id="minimap" width="200" height="200"></canvas>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+
+<script>
+    // --- KONFIGURACJA ---
+    const WORLD_SIZE = 2000; // Mapa 2000x2000
+    const BIOME_SIZE = WORLD_SIZE / 3;
+    const BOT_COUNT = 39;
+    
+    // Zmienne systemowe
+    let scene, camera, renderer, controls;
+    let minimapCtx = document.getElementById('minimap').getContext('2d');
+    let clock = new THREE.Clock();
+    
+    // Stan Gry
+    let gameState = "MENU"; // MENU, BUS, GAME, OVER
+    let player = { 
+        hp: 100, mats: 0, ammo: 0, 
+        hasWeapon: false, 
+        mesh: null,
+        canShoot: false 
+    };
+
+    // Obiekty
+    let bus, storm;
+    let stormRadius = WORLD_SIZE;
+    let objects = []; // Kolizje
+    let bots = [];
+    let lootBoxes = [];
+    let bullets = [];
+    let walls = [];
+    
+    // Ruch
+    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+    let velocity = new THREE.Vector3();
+    let direction = new THREE.Vector3();
+    let canJump = false;
+
+    // --- BIOMY (KOLORY) ---
+    // Mniej jaskrawe, bardziej realistyczne
+    const C_GRASS = 0x556b2f; // Ciemna oliwka
+    const C_SAND = 0xd2b48c;  // Piaskowy
+    const C_SNOW = 0xecefef;  // Złamana biel
+    const C_ROCK = 0x708090;  // Szary łupek
+    const C_WOOD = 0x8b4513;  // Brąz
+    const C_LEAF = 0x2e8b57;  // Zieleń morska
+
+    function init() {
+        // Scena
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 100, 1500);
+
+        // Kamera
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 3000);
+        
+        // Światło
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
+        scene.add(hemiLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(500, 1000, 0);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Renderer
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // Kontroler
+        controls = new THREE.PointerLockControls(camera, document.body);
+
+        // --- GENEROWANIE MAPY ---
+        createMap();
+
+        // --- BATTLE BUS ---
+        createBus();
+
+        // --- GRACZ ---
+        // Fizyczne ciało gracza to tylko kamera w Controls, ale dodajemy hitbox dla pocisków w logic
+        
+        // --- HUD UPDATE LOOP ---
+        setInterval(updateHUD, 100);
+        
+        // --- INPUT ---
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+        document.addEventListener('mousedown', onMouseDown);
+        
+        window.addEventListener('resize', onWindowResize);
+    }
+
+    function createMap() {
+        // Podłoga z vertex colors dla biomów
+        const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 64, 64);
+        geometry.rotateX(-Math.PI / 2);
+        
+        const count = geometry.attributes.position.count;
+        const colors = [];
+        const positions = geometry.attributes.position;
+
+        for (let i = 0; i < count; i++) {
+            const x = positions.getX(i);
+            // Definiowanie biomów po X
+            if (x < -WORLD_SIZE/6) {
+                // Las / Trawa
+                colors.push(0.33, 0.42, 0.18); // RGB dla C_GRASS
+            } else if (x > WORLD_SIZE/6) {
+                // Pustynia
+                colors.push(0.82, 0.70, 0.55); // RGB dla C_SAND
+            } else {
+                // Śnieg (Środek)
+                colors.push(0.9, 0.95, 0.95); // RGB dla C_SNOW
+            }
+        }
+        
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+        const ground = new THREE.Mesh(geometry, material);
+        scene.add(ground);
+        objects.push(ground);
+
+        // Generowanie obiektów i skrzynek
+        for(let i=0; i<150; i++) {
+            let x = (Math.random() - 0.5) * WORLD_SIZE;
+            let z = (Math.random() - 0.5) * WORLD_SIZE;
+            
+            // Określ biom
+            let type = "TREE";
+            if (x > WORLD_SIZE/6) type = "CACTUS";
+            if (x > -WORLD_SIZE/6 && x < WORLD_SIZE/6) type = "ROCK";
+
+            createProp(x, z, type);
+        }
+
+        // Generowanie Miasteczek (3 miasta, po 1 na biom)
+        createTown(-600, 0); // Trawa
+        createTown(600, 0);  // Pustynia
+        createTown(0, 0);    // Śnieg
+
+        // Strefa
+        const stormGeo = new THREE.CylinderGeometry(stormRadius, stormRadius, 1000, 64, 1, true);
+        const stormMat = new THREE.MeshBasicMaterial({ color: 0x8e44ad, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+        storm = new THREE.Mesh(stormGeo, stormMat);
+        scene.add(storm);
+    }
+
+    function createProp(x, z, type) {
+        let mesh;
+        if(type === "TREE") {
+            const geo = new THREE.ConeGeometry(5, 20, 8);
+            const mat = new THREE.MeshLambertMaterial({ color: C_LEAF });
+            mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, 10, z);
+            // Pień
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1,1,5), new THREE.MeshLambertMaterial({color: C_WOOD}));
+            trunk.position.y = -10;
+            mesh.add(trunk);
+        } else if (type === "CACTUS") {
+            const geo = new THREE.BoxGeometry(4, 15, 4);
+            const mat = new THREE.MeshLambertMaterial({ color: 0x27ae60 });
+            mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, 7.5, z);
+        } else {
+            const geo = new THREE.DodecahedronGeometry(8);
+            const mat = new THREE.MeshLambertMaterial({ color: 0x7f8c8d });
+            mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, 4, z);
+        }
+        scene.add(mesh);
+        objects.push(mesh);
+    }
+
+    function createTown(tx, tz) {
+        // Generuje kilka budynków i skrzynek
+        for(let i=0; i<5; i++) {
+            const bx = tx + (Math.random()-0.5)*100;
+            const bz = tz + (Math.random()-0.5)*100;
+            const h = 20 + Math.random()*20;
+            
+            const bGeo = new THREE.BoxGeometry(30, h, 30);
+            const bMat = new THREE.MeshLambertMaterial({ color: 0x555555 }); // Ciemnoszary beton
+            const building = new THREE.Mesh(bGeo, bMat);
+            building.position.set(bx, h/2, bz);
+            scene.add(building);
+            objects.push(building);
+
+            // Dodaj skrzynkę w pobliżu budynku
+            createLootBox(bx + 20, 2, bz);
+        }
+    }
+
+    function createLootBox(x, y, z) {
+        const geo = new THREE.BoxGeometry(4, 4, 4);
+        const mat = new THREE.MeshPhongMaterial({ color: 0xffd700, shininess: 100 }); // Złota
+        const box = new THREE.Mesh(geo, mat);
+        box.position.set(x, y, z);
+        box.userData = { isLoot: true, active: true };
+        scene.add(box);
+        lootBoxes.push(box);
+        
+        // Światło nad skrzynką
+        const pt = new THREE.PointLight(0xffd700, 1, 20);
+        pt.position.set(0, 5, 0);
+        box.add(pt);
+    }
+
+    function createBus() {
+        const geo = new THREE.BoxGeometry(20, 10, 40);
+        const mat = new THREE.MeshLambertMaterial({ color: 0x2980b9 });
+        bus = new THREE.Mesh(geo, mat);
+        bus.position.set(-1000, 300, 0);
+        scene.add(bus);
+    }
+
+    function spawnBots() {
+        for(let i=0; i<BOT_COUNT; i++) {
+            // Bot to prosty model
+            const botGroup = new THREE.Group();
+            
+            // Ciało
+            const body = new THREE.Mesh(new THREE.BoxGeometry(4, 8, 4), new THREE.MeshLambertMaterial({ color: 0xc0392b }));
+            body.position.y = 4;
+            // Głowa
+            const head = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshLambertMaterial({ color: 0xffccaa }));
+            head.position.y = 10;
+            
+            // Broń (ukryta na start)
+            const gun = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 6), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+            gun.position.set(2, 6, 2);
+            gun.visible = false;
+
+            botGroup.add(body, head, gun);
+            
+            // Losowa pozycja startowa (lądują)
+            botGroup.position.set((Math.random()-0.5)*WORLD_SIZE*0.8, 100 + Math.random()*200, (Math.random()-0.5)*WORLD_SIZE*0.8);
+            
+            botGroup.userData = { 
+                hp: 100, 
+                hasWeapon: false, 
+                gunMesh: gun,
+                target: null, // Cel podróży
+                state: 'LANDING', // LANDING, LOOTING, FIGHTING
+                speed: 0,
+                shootTimer: 0
+            };
+            
+            scene.add(botGroup);
+            bots.push(botGroup);
+        }
+    }
+
+    // --- LOGIKA GRY ---
+
+    function startGame() {
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        
+        controls.lock();
+        gameState = "BUS";
+        
+        spawnBots();
+        animate();
+    }
+
+    function jump() {
+        if(gameState === "BUS") {
+            gameState = "FALLING";
+            // Teleport gracza do busa i start spadania
+            camera.position.copy(bus.position);
+            camera.position.y -= 10;
+        } else if (gameState === "GAME" && canJump) {
+            velocity.y += 150;
+            canJump = false;
+        }
+    }
+
+    function tryLoot() {
+        // Sprawdź czy blisko jest skrzynia
+        const playerPos = camera.position;
+        let looted = false;
+        
+        for(let i=0; i<lootBoxes.length; i++) {
+            const box = lootBoxes[i];
+            if(box.userData.active && playerPos.distanceTo(box.position) < 15) {
+                // Otwórz
+                box.visible = false;
+                box.userData.active = false;
+                
+                // Daj broń
+                player.hasWeapon = true;
+                player.ammo = 100;
+                player.mats += 50;
+                document.getElementById('crosshair').style.display = 'block';
+                document.getElementById('ammo-val').innerText = "100";
+                document.getElementById('mat-val').innerText = player.mats;
+                
+                looted = true;
+                break;
+            }
+        }
+    }
+
+    function shoot() {
+        if(!player.hasWeapon || player.ammo <= 0 || gameState !== "GAME") return;
+        
+        player.ammo--;
+        document.getElementById('ammo-val').innerText = player.ammo;
+        
+        // Twórz pocisk
+        const bGeo = new THREE.SphereGeometry(0.5);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+        const bullet = new THREE.Mesh(bGeo, bMat);
+        
+        bullet.position.copy(camera.position);
+        
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+        
+        bullet.userData = { velocity: dir.multiplyScalar(4), life: 60, fromPlayer: true };
+        scene.add(bullet);
+        bullets.push(bullet);
+    }
+
+    function build() {
+        if(player.mats >= 10 && gameState === "GAME") {
+            player.mats -= 10;
+            document.getElementById('mat-val').innerText = player.mats;
+            
+            const wGeo = new THREE.BoxGeometry(15, 15, 1);
+            const wMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+            const wall = new THREE.Mesh(wGeo, wMat);
+            
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            
+            const pos = camera.position.clone().add(dir.multiplyScalar(15));
+            wall.position.copy(pos);
+            wall.lookAt(camera.position);
+            wall.position.y = 7.5; // Na ziemi
+            
+            scene.add(wall);
+            walls.push(wall);
+            objects.push(wall); // Dodaj do kolizji
+        }
+    }
+
+    // --- AI BOTÓW ---
+    function updateBots(delta) {
+        bots.forEach(bot => {
+            if(bot.userData.hp <= 0) return;
+
+            // 1. Spadanie
+            if(bot.userData.state === 'LANDING') {
+                bot.position.y -= 20 * delta;
+                if(bot.position.y <= 4) {
+                    bot.position.y = 4;
+                    bot.userData.state = 'LOOTING';
+                }
+                return;
+            }
+
+            // 2. Szukanie broni
+            if(bot.userData.state === 'LOOTING') {
+                // Jeśli nie ma celu, znajdź najbliższą skrzynię
+                if(!bot.userData.target || !bot.userData.target.userData.active) {
+                    let minDist = 9999;
+                    let bestBox = null;
+                    lootBoxes.forEach(box => {
+                        if(box.userData.active) {
+                            const d = bot.position.distanceTo(box.position);
+                            if(d < minDist) { minDist = d; bestBox = box; }
+                        }
+                    });
+                    if(bestBox) bot.userData.target = bestBox;
+                }
+                
+                // Idź do skrzyni
+                if(bot.userData.target) {
+                    const dist = bot.position.distanceTo(bot.userData.target.position);
+                    if(dist < 5) {
+                        // "Otwórz"
+                        bot.userData.target.visible = false;
+                        bot.userData.target.userData.active = false;
+                        bot.userData.hasWeapon = true;
+                        bot.userData.gunMesh.visible = true;
+                        bot.userData.state = 'FIGHTING';
+                        bot.userData.target = null;
+                    } else {
+                        // Ruch
+                        bot.lookAt(bot.userData.target.position.x, 4, bot.userData.target.position.z);
+                        bot.translateZ(30 * delta); // Bieg
+                    }
+                }
+            }
+
+            // 3. Walka
+            if(bot.userData.state === 'FIGHTING') {
+                // Znajdź gracza lub innego bota
+                const distToPlayer = bot.position.distanceTo(camera.position);
+                
+                if(distToPlayer < 200) {
+                    // Atakuj gracza
+                    bot.lookAt(camera.position.x, 4, camera.position.z);
+                    
+                    // Jeśli daleko, podejdź
+                    if(distToPlayer > 50) bot.translateZ(20 * delta);
+                    
+                    // Strzelaj
+                    bot.userData.shootTimer -= delta;
+                    if(bot.userData.shootTimer <= 0) {
+                        botShoot(bot);
+                        bot.userData.shootTimer = 1.0 + Math.random(); // Strzał co 1-2 sekundy
+                    }
+                } else {
+                    // Idle movement - chodź do środka strefy
+                    bot.lookAt(0, 4, 0);
+                    bot.translateZ(10 * delta);
+                }
+            }
+        });
+    }
+
+    function botShoot(bot) {
+        const bGeo = new THREE.SphereGeometry(0.5);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        const bullet = new THREE.Mesh(bGeo, bMat);
+        
+        bullet.position.copy(bot.position);
+        bullet.position.y += 4;
+        
+        // Strzelaj w kierunku, w którym bot patrzy (na gracza)
+        const dir = new THREE.Vector3(0, 0, 1);
+        dir.applyQuaternion(bot.quaternion);
+        
+        bullet.userData = { velocity: dir.multiplyScalar(3), life: 60, fromPlayer: false };
+        scene.add(bullet);
+        bullets.push(bullet);
+    }
+
+    // --- PĘTLA GŁÓWNA ---
+
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        const delta = clock.getDelta();
+
+        if (gameState === "BUS") {
+            bus.position.x += 100 * delta;
+            camera.position.set(bus.position.x - 50, bus.position.y + 20, bus.position.z + 80);
+            camera.lookAt(bus.position);
+            
+            if(bus.position.x > WORLD_SIZE/2 + 200) {
+                // Wymuś skok
+                jump();
+            }
+        }
+        else if (gameState === "FALLING") {
+            camera.position.y -= 100 * delta;
+            // Lekki ruch w przód
+            camera.position.z += 10 * delta; 
+            
+            if(camera.position.y <= 10) {
+                camera.position.y = 10;
+                gameState = "GAME";
+                // Reset velocity dla fizyki
+                velocity.set(0,0,0);
+            }
+        }
+        else if (gameState === "GAME") {
+            // FIZYKA GRACZA
+            if (controls.isLocked) {
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+                velocity.y -= 9.8 * 100.0 * delta; // Grawitacja
+
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                if (moveForward || moveBackward) velocity.z -= direction.z * 400.0 * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * 400.0 * delta;
+
+                controls.moveRight(-velocity.x * delta);
+                controls.moveForward(-velocity.z * delta);
+                
+                // Prosta kolizja z podłogą
+                if(camera.position.y < 10) {
+                    velocity.y = 0;
+                    camera.position.y = 10;
+                    canJump = true;
+                }
+                camera.position.y += (velocity.y * delta);
+            }
+
+            // STREFY
+            if(stormRadius > 50) {
+                stormRadius -= 2 * delta; // Strefa kurczy się
+                storm.scale.set(stormRadius/WORLD_SIZE, 1, stormRadius/WORLD_SIZE);
+            }
+            // Obrażenia od strefy
+            if(camera.position.length() > stormRadius) {
+                player.hp -= 0.1;
+            }
+
+            updateBots(delta);
+            updateBullets();
+            
+            // Interaction Msg Check
+            let nearLoot = false;
+            lootBoxes.forEach(box => {
+                if(box.userData.active && camera.position.distanceTo(box.position) < 15) nearLoot = true;
+            });
+            document.getElementById('interaction-msg').style.display = nearLoot ? 'block' : 'none';
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    function updateBullets() {
+        for(let i=bullets.length-1; i>=0; i--) {
+            const b = bullets[i];
+            b.position.add(b.userData.velocity);
+            b.userData.life--;
+
+            // Kolizje
+            let hit = false;
+            
+            // Ze ścianami
+            walls.forEach(w => {
+                 if(b.position.distanceTo(w.position) < 8) {
+                     hit = true;
+                 }
+            });
+
+            if(!hit && b.userData.fromPlayer) {
+                // Gracz strzela do botów
+                bots.forEach(bot => {
+                    if(bot.userData.hp > 0 && b.position.distanceTo(bot.position) < 5) {
+                        bot.userData.hp -= 34; // 3 strzały kill
+                        hit = true;
+                        if(bot.userData.hp <= 0) {
+                            scene.remove(bot);
+                            // Loot z bota
+                            createLootBox(bot.position.x, 2, bot.position.z);
+                        }
+                    }
+                });
+            } else if (!hit && !b.userData.fromPlayer) {
+                // Bot strzela do gracza
+                if(b.position.distanceTo(camera.position) < 3) {
+                    player.hp -= 10;
+                    hit = true;
+                }
+            }
+
+            if(hit || b.userData.life <= 0) {
+                scene.remove(b);
+                bullets.splice(i, 1);
+            }
+        }
+    }
+
+    // --- HUD & MINIMAPA ---
+    function updateHUD() {
+        if(gameState !== "GAME") return;
+
+        // Licznik żywych
+        const aliveBots = bots.filter(b => b.userData.hp > 0).length;
+        document.getElementById('alive-counter').innerText = aliveBots + 1;
+        document.getElementById('hp-val').innerText = Math.floor(player.hp);
+
+        // --- RYSOWANIE MINIMAPY ---
+        // Wyczyść
+        minimapCtx.fillStyle = 'rgba(0,0,0,0.8)';
+        minimapCtx.fillRect(0, 0, 200, 200);
+
+        const mapScale = 200 / WORLD_SIZE;
+        const cx = 100; // Środek kanwy
+        const cy = 100;
+
+        // Rysuj strefę
+        minimapCtx.strokeStyle = '#8e44ad';
+        minimapCtx.lineWidth = 2;
+        minimapCtx.beginPath();
+        minimapCtx.arc(cx, cy, stormRadius * mapScale, 0, 2*Math.PI);
+        minimapCtx.stroke();
+
+        // Rysuj Gracza (Zawsze na środku, jeśli mapa się przesuwa, ale tu mapa jest statyczna)
+        // W tym trybie mapa jest statyczna (cała wyspa na radarze), a kropki się ruszają
+        
+        // Gracz
+        const px = cx + camera.position.x * mapScale;
+        const py = cy + camera.position.z * mapScale;
+        
+        minimapCtx.fillStyle = '#3498db';
+        minimapCtx.beginPath();
+        minimapCtx.arc(px, py, 3, 0, 2*Math.PI);
+        minimapCtx.fill();
+
+        // Wrogowie (tylko żywi)
+        minimapCtx.fillStyle = '#e74c3c';
+        bots.forEach(bot => {
+            if(bot.userData.hp > 0) {
+                const bx = cx + bot.position.x * mapScale;
+                const by = cy + bot.position.z * mapScale;
+                minimapCtx.beginPath();
+                minimapCtx.arc(bx, by, 2, 0, 2*Math.PI);
+                minimapCtx.fill();
+            }
+        });
+
+        // Loot (Żółte kropki)
+        minimapCtx.fillStyle = '#f1c40f';
+        lootBoxes.forEach(box => {
+            if(box.userData.active) {
+                const lx = cx + box.position.x * mapScale;
+                const ly = cy + box.position.z * mapScale;
+                minimapCtx.fillRect(lx-1, ly-1, 2, 2);
+            }
+        });
+        
+        // Koniec gry
+        if(player.hp <= 0) {
+            alert("KONIEC GRY! Przetrwałeś do miejsca: " + (aliveBots + 1));
+            location.reload();
+        }
+        if(aliveBots === 0) {
+            alert("ZWYCIĘSTWO KRÓLEWSKIE!");
+            location.reload();
+        }
+    }
+
+    // --- CONTROLS HANDLERS ---
+    function onKeyDown(event) {
+        switch (event.code) {
+            case 'KeyW': moveForward = true; break;
+            case 'KeyA': moveLeft = true; break;
+            case 'KeyS': moveBackward = true; break;
+            case 'KeyD': moveRight = true; break;
+            case 'Space': jump(); break;
+            case 'KeyF': tryLoot(); break;
+            case 'KeyE': build(); break;
+        }
+    }
+    function onKeyUp(event) {
+        switch (event.code) {
+            case 'KeyW': moveForward = false; break;
+            case 'KeyA': moveLeft = false; break;
+            case 'KeyS': moveBackward = false; break;
+            case 'KeyD': moveRight = false; break;
+        }
+    }
+    function onMouseDown(event) {
+        if(controls.isLocked) shoot();
+    }
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // START
+    init();
+
+</script>
+</body>
+</html>

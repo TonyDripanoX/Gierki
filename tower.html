@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tower Defense — Full Wypas</title>
+<style>
+  :root{
+    --bg-1:#041026; --bg-2:#071229; --card:#0b1830; --accent:#6ee7b7; --accent-2:#60a5fa; --danger:#ef4444; --muted:#98a8bf;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, Arial, sans-serif;background:linear-gradient(180deg,var(--bg-1),var(--bg-2));color:#e6f0fb}
+
+  .wrap{max-width:1300px;margin:18px auto;display:grid;grid-template-columns:1fr 380px;gap:18px;padding:16px}
+
+  /* Board */
+  .board{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+  #map{display:block;width:100%;height:760px;border-radius:10px;background:linear-gradient(180deg,#082033,#041124);box-shadow:0 18px 40px rgba(2,6,23,0.8)}
+  .hud{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .chip{background:var(--glass);padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);font-weight:700}
+  .small{font-size:13px;color:var(--muted)}
+
+  /* Panel */
+  .panel{background:var(--card);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);min-height:760px}
+  h2{margin:4px 0 8px 0}
+  .shop{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
+  .tower-card{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border:1px solid rgba(255,255,255,0.02)}
+  .tower-card button{padding:8px 10px;border-radius:8px;border:none;background:var(--accent);color:#012;cursor:pointer;font-weight:700}
+
+  .controls{display:flex;gap:8px;margin-top:12px}
+  .btn{padding:8px 10px;border-radius:8px;border:none;background:var(--accent-2);color:#012;cursor:pointer;font-weight:700}
+  .btn-ghost{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--muted);cursor:pointer}
+
+  .log{margin-top:12px;max-height:180px;overflow:auto;background:rgba(255,255,255,0.01);padding:8px;border-radius:8px}
+  .section{margin-top:12px}
+  .skins{display:flex;gap:8px;margin-top:8px}
+  .skin{width:56px;height:56px;border-radius:8px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid transparent}
+  .skin.sel{border-color:var(--accent)}
+
+  /* hero panel */
+  .hero{background:linear-gradient(180deg,rgba(255,255,255,0.015),transparent);padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+  .upgrades{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .upgrade-btn{padding:6px 8px;border-radius:8px;border:none;background:#0b2340;color:var(--accent);cursor:pointer}
+
+  /* responsive */
+  @media (max-width:1100px){ .wrap{grid-template-columns:1fr} .panel{min-height:320px} #map{height:520px} }
+
+  /* floating achievement */
+  .ach{position:fixed;right:20px;top:20px;padding:10px 14px;background:#07353a;border-radius:10px;border:1px solid rgba(255,255,255,0.04);font-weight:700}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="board">
+      <div class="hud">
+        <div class="chip">Złoto: <span id="gold">200</span></div>
+        <div class="chip">Fala: <span id="wave">0</span></div>
+        <div class="chip">Życia: <span id="lives">20</span></div>
+        <div class="chip">Prędkość: <span id="speed">1x</span></div>
+        <div style="margin-left:auto" class="small">Sterowanie: 1-4 wybór wieży, klik — buduj, E — ult bohatera, R — restart</div>
+      </div>
+
+      <canvas id="map" width="960" height="760"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>Sklep Wież</h2>
+      <div class="shop" id="shop"></div>
+
+      <div class="section">
+        <div style="display:flex;justify-content:space-between;align-items:center"><strong>Kontrola Fali</strong>
+          <div>
+            <button class="btn" id="startWave">Start</button>
+            <button class="btn" id="ff">2x</button>
+            <button class="btn-ghost" id="pauseBtn">Pauza</button>
+          </div>
+        </div>
+        <div class="small" style="margin-top:8px">Boss co 10 fal. Planuj miejsca pod wieże i ulepszenia.</div>
+      </div>
+
+      <div class="section hero" id="heroPanelRoot">
+        <strong>Hero</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+          <div>
+            <div>Imię: <strong id="heroName">Paladin</strong></div>
+            <div>LVL: <strong id="heroLvl">1</strong> EXP: <span id="heroExp">0/100</span></div>
+            <div>HP: <span id="heroHp">200</span>/<span id="heroMaxHp">200</span></div>
+            <div>Energie: <span id="heroEnergy">100</span>/<span id="heroMaxEnergy">100</span></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn" id="heroUlt">Użyj Ult (E)</button>
+            <div class="small" style="text-align:center">Cooldown: <span id="heroUltCd">0s</span></div>
+          </div>
+        </div>
+        <div class="upgrades">
+          <button class="upgrade-btn" id="buyRegen">Regeneracja (200)</button>
+          <button class="upgrade-btn" id="buyDash">Dash (400)</button>
+          <button class="upgrade-btn" id="buyAura">Aura (600)</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <strong>Skórki / Wygląd</strong>
+        <div class="skins" id="skins"></div>
+      </div>
+
+      <div class="section">
+        <strong>Ulepszenia globalne</strong>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="upRange">Zasięg +15% (120)</button>
+          <button class="btn" id="upDmg">DMG +20% (180)</button>
+          <button class="btn" id="upRate">Szybkość +10% (220)</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <strong>Log</strong>
+        <div class="log" id="log"></div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="saveBtn">Zapisz</button>
+        <button class="btn" id="loadBtn">Wczytaj</button>
+        <button class="btn" id="exportBtn">Eksport</button>
+        <button class="btn" id="importBtn">Import</button>
+        <button class="btn-ghost" id="resetBtn">Reset</button>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+// Full single-file Tower Defense - expanded version
+// Note: assets (sound/images) are placeholders. Replace paths when you add actual files.
+
+// Canvas + grid
+const canvas = document.getElementById('map');
+const ctx = canvas.getContext('2d');
+const TILE = 40; const COLS = Math.floor(canvas.width / TILE); const ROWS = Math.floor(canvas.height / TILE);
+
+// UI nodes
+const UI = { gold: document.getElementById('gold'), wave: document.getElementById('wave'), lives: document.getElementById('lives'), speed: document.getElementById('speed'), log: document.getElementById('log') };
+
+// Base game state
+let state = {
+  gold: 200, lives: 20, wave:0, speed:1, running:false, paused:false, towers:[], enemies:[], bullets:[], particles:[], skins:[], achs:{}, nextEnemyId:1, upgrades:{range:0,dmg:0,rate:0}
+};
+
+// HERO default
+state.hero = { name:'Paladin', lvl:1, exp:0, expToLvl:100, hp:200, maxHp:200, energy:100, maxEnergy:100, ultCooldown:0, ultMaxCooldown:18, skills:{regen:0,dash:0,aura:0} };
+
+// Shop templates
+const TOWERS = [
+  {id:'arrow', name:'Łucznik', cost:60, range:120, dmg:8, fireRate:500, type:'single'},
+  {id:'cannon', name:'Działo', cost:140, range:140, dmg:28, fireRate:1200, splash:20, type:'splash'},
+  {id:'slow', name:'Lód', cost:100, range:100, dmg:4, fireRate:900, slow:0.5, slowTime:2, type:'debuff'},
+  {id:'laser', name:'Laser', cost:220, range:180, dmg:14, fireRate:200, type:'beam'},
+  {id:'tesla', name:'Tesla', cost:300, range:120, dmg:6, fireRate:350, chain:3, type:'chain'}
+];
+
+// Enemy types
+const ENEMIES = { grunt:{hp:30,speed:40,reward:8}, fast:{hp:18,speed:90,reward:6}, tank:{hp:120,speed:22,reward:28} };
+
+// map PATH generation (meandering)
+const PATH = [];
+(function buildPath(){ let y = 3; for(let x=0;x<COLS;x++){ PATH.push({x,y}); if(Math.random()<0.15) y = Math.max(1, Math.min(ROWS-2, y + (Math.random()<0.5?-1:1))); }})();
+function isOnPath(tx,ty){ return PATH.some(p=>p.x===tx && p.y===ty); }
+
+// render shop
+const shopNode = document.getElementById('shop');
+function renderShop(){ shopNode.innerHTML=''; TOWERS.forEach(t=>{ const div=document.createElement('div'); div.className='tower-card'; div.innerHTML=`<div><strong>${t.name}</strong><div class="small">Koszt: ${t.cost}</div></div><div><button data-id="${t.id}">Kup</button></div>`; shopNode.appendChild(div); div.querySelector('button').onclick = ()=>selectPlace(t.id); }); }
+renderShop();
+
+let placing = null;
+function selectPlace(id){ placing = id; log('Tryb budowy: '+id); }
+
+canvas.addEventListener('click', e=>{
+  const rect=canvas.getBoundingClientRect(); const mx=(e.clientX-rect.left)*(canvas.width/rect.width); const my=(e.clientY-rect.top)*(canvas.height/rect.height);
+  const tx=Math.floor(mx/TILE), ty=Math.floor(my/TILE);
+  if(placing){ if(isOnPath(tx,ty)){ log('Nie można budować na ścieżce'); return } if(state.towers.some(t=>t.tx===tx && t.ty===ty)){ log('Już jest wieża'); return } const tpl = TOWERS.find(t=>t.id===placing); if(!tpl) return; if(state.gold < tpl.cost){ log('Za mało złota'); return } state.gold -= tpl.cost; state.towers.push({id:tpl.id, tx, ty, lvl:1, lastShot:0, _upgrades:{}}); log('Postawiono: '+tpl.name); updateUI(); placing=null; }
+});
+
+// spawn
+let spawnTimer=0, waveSpawned=0, waveActive=false;
+function startWave(){ if(waveActive) return; state.wave++; UI.wave.textContent=state.wave; waveActive=true; waveSpawned=0; spawnTimer=0; log('Fala '+state.wave+' startuje'); }
+document.getElementById('startWave').onclick = startWave;
+let fast=false; document.getElementById('ff').onclick = ()=>{ fast=!fast; state.speed = fast?2:1; UI.speed.textContent = state.speed+'x'; };
+
+// spawn logic with boss every 10
+function spawnEnemyPick(){ if(state.wave%10===0 && waveSpawned===0){ state.enemies.push(makeBoss(state.wave)); waveSpawned++; return; } const r=Math.random(); let type='grunt'; if(r<0.55) type='grunt'; else if(r<0.85) type='fast'; else type='tank'; const cfg=ENEMIES[type]; const e={id:state.nextEnemyId++, type, hp:cfg.hp+Math.floor(state.wave*1.6), maxHp:cfg.hp+Math.floor(state.wave*1.6), speed:cfg.speed+state.wave*0.4, reward:cfg.reward, r:(type==='tank'?20:(type==='fast'?10:12)), pathIndex:0, x:(PATH[0].x+0.5)*TILE, y:(PATH[0].y+0.5)*TILE}; state.enemies.push(e); waveSpawned++; }
+function makeBoss(wave){ const baseHp=600 + wave*220; return {id:state.nextEnemyId++, type:'boss', hp:baseHp, maxHp:baseHp, speed:18 - Math.min(5, Math.floor(wave/10)), reward:250 + Math.floor(wave*3), r:36, pathIndex:0, phase:0, phaseTimer:0}; }
+
+// bullets
+function spawnBullet(x,y,target,dmg,splash=0,slow=0,slowTime=0){ const ang=Math.atan2(target.y-y,target.x-x); const spd=500; const vx=Math.cos(ang)*spd; const vy=Math.sin(ang)*spd; state.bullets.push({x,y,vx,vy,ttl:2,dmg,splash,slow,slowTime}); }
+
+// particles
+function createParticles(x,y,color){ for(let i=0;i<8;i++) state.particles.push({x,y,vx:Math.random()*220-110, vy:Math.random()*-120, ttl:0.6, color}); }
+function spawnLoot(x,y){ for(let i=0;i<6;i++) state.particles.push({x,y,vx:Math.random()*120-60, vy:-Math.random()*80, ttl:0.9, color:'#ffd60a'}); }
+
+// hero ultimate
+function heroUseUlt(){ if(state.hero.ultCooldown>0) return false; state.hero.ultCooldown = state.hero.ultMaxCooldown; state.towers.forEach(t=>{ t._tempDmgMult = (t._tempDmgMult||1)*1.5; }); state.enemies.forEach(e=>{ e.slowFactor = Math.min(0.6, e.slowFactor||1); e.slowTimer = Math.max(e.slowTimer||0,6); }); for(let i=0;i<40;i++) state.particles.push({x: (canvas.width/2)+Math.random()*200-100, y: (canvas.height/2)+Math.random()*200-100, vx: Math.random()*200-100, vy: Math.random()*200-120, ttl: 0.9, color: '#6ee7b7'}); log('Hero użył Umiejętności Ostatecznej!'); return true; }
+window.addEventListener('keydown', e=>{ if(e.key.toLowerCase()==='e') { if(heroUseUlt()) updateUI(); } if(e.key.toLowerCase()==='r'){ location.reload(); } });
+
+// achievements
+function achieve(id, text){ if(state.achs[id]) return; state.achs[id]=true; log('Osiągnięcie: '+text); const n=document.createElement('div'); n.className='ach'; n.textContent='Osiągnięcie: '+text; document.body.appendChild(n); setTimeout(()=>n.remove(),2500); }
+setInterval(()=>{ if(state.hero && state.hero.lvl>=5) achieve('hero5','Hero lvl 5'); if(state.wave>=10) achieve('wave10','Fala 10'); },3000);
+
+// main loop
+let last = performance.now(); function loop(now){ const dt = Math.min((now-last)/1000, 0.05)*state.speed; last = now; if(state.lives<=0){ render(); requestAnimationFrame(loop); return } if(!state.paused){ // spawn
+    if(waveActive){ spawnTimer += dt; const targetCount = 6 + Math.floor(state.wave*1.2); if(spawnTimer >= 0.8 && waveSpawned < targetCount){ spawnTimer = 0; spawnEnemyPick(); } if(waveSpawned >= targetCount && state.enemies.length===0){ waveActive=false; log('Fala '+state.wave+' zakończona'); } }
+
+    // update enemies
+    for(let i=state.enemies.length-1;i>=0;i--){ const e=state.enemies[i]; const nextIdx = e.pathIndex+1; if(nextIdx >= PATH.length){ state.enemies.splice(i,1); state.lives--; UI.lives.textContent = state.lives; if(state.lives<=0) log('PRZEGRAŁEŚ'); continue; } const target = {x:(PATH[nextIdx].x+0.5)*TILE, y:(PATH[nextIdx].y+0.5)*TILE}; const dx=target.x-e.x, dy=target.y-e.y; const dist = Math.hypot(dx,dy); const sp = e.speed * (e.slowFactor||1); if(dist < sp*dt){ e.x = target.x; e.y = target.y; e.pathIndex++; } else { e.x += (dx/dist)*sp*dt; e.y += (dy/dist)*sp*dt; }
+      // boss behavior
+      if(e.type==='boss'){ e.phaseTimer += dt; if(e.phaseTimer > 3){ e.phase = (e.phase+1)%3; e.phaseTimer = 0; if(e.phase===1) { log('Boss angażuje tarczę!'); e.hp += 80; e.maxHp += 80; } if(e.phase===2){ log('Boss przywołuje miniony!'); for(let k=0;k<3;k++) spawnEnemyPick(); } } }
+    }
+
+    // towers fire
+    for(const tr of state.towers){ const tpl = TOWERS.find(t=>t.id===tr.id); if(!tpl) continue; tr.lastShot += dt*1000; const up = tr._upgrades || {}; const effRange = tpl.range * (1 + (state.upgrades.range||0)*0.15 + (up.range||0)*0.15); const effDmg = ((tpl.dmg + (state.upgrades.dmg||0)*(tpl.dmg*0.2) + (up.dmg||0)*(tpl.dmg*0.2)))*(tr._tempDmgMult||1); const effFireRate = tpl.fireRate * Math.max(0.5, 1 - (state.upgrades.rate||0)*0.1 - (up.rate||0)*0.05); if(tr.lastShot < effFireRate) continue; let best=null, bestDist=1e9; for(const e of state.enemies){ const ex=e.x, ey=e.y; const tx=(tr.tx+0.5)*TILE, ty=(tr.ty+0.5)*TILE; const d=Math.hypot(ex-tx,ey-ty); if(d<=effRange && d<bestDist){ best=e; bestDist=d; } } if(best){ tr.lastShot=0; if(tpl.type==='single'){ spawnBullet((tr.tx+0.5)*TILE,(tr.ty+0.5)*TILE,best, effDmg); } else if(tpl.type==='splash'){ spawnBullet((tr.tx+0.5)*TILE,(tr.ty+0.5)*TILE,best, effDmg, tpl.splash); } else if(tpl.type==='debuff'){ spawnBullet((tr.tx+0.5)*TILE,(tr.ty+0.5)*TILE,best, effDmg, 0, tpl.slow, tpl.slowTime); } else if(tpl.type==='beam'){ // instant hit
+            best.hp -= effDmg; createParticles(best.x,best.y); }
+      }
+    }
+
+    // bullets
+    for(let i=state.bullets.length-1;i>=0;i--){ const b=state.bullets[i]; b.x += b.vx*dt; b.y += b.vy*dt; b.ttl -= dt; if(b.ttl<=0){ state.bullets.splice(i,1); continue } for(let j=state.enemies.length-1;j>=0;j--){ const e=state.enemies[j]; const d = Math.hypot(e.x-b.x,e.y-b.y); if(d < (e.r+4)){ if(b.splash){ for(const e2 of state.enemies){ const d2=Math.hypot(e2.x-b.x,e2.y-b.y); if(d2<=b.splash){ e2.hp -= b.dmg; createParticles(b.x,b.y); } } } else { e.hp -= b.dmg; createParticles(b.x,b.y); } if(b.slow){ e.slowFactor = Math.min(e.slowFactor||1, b.slow); e.slowTimer = Math.max(e.slowTimer||0, b.slowTime); } state.bullets.splice(i,1); break; } } }
+
+    // enemy death and rewards
+    for(let i=state.enemies.length-1;i>=0;i--){ const e=state.enemies[i]; if(e.hp<=0){ state.gold += e.reward; updateUI(); spawnLoot(e.x,e.y); onEnemyKilled(e); state.enemies.splice(i,1); } }
+
+    // slow timers and others
+    for(const e of state.enemies){ if(e.slowTimer){ e.slowTimer -= dt; if(e.slowTimer <=0){ e.slowFactor = 1; e.slowTimer = 0; } } }
+    for(let i=state.particles.length-1;i>=0;i--){ const p=state.particles[i]; p.x += p.vx*dt; p.y += p.vy*dt; p.ttl -= dt; if(p.ttl<=0) state.particles.splice(i,1); }
+
+    // hero cooldown & regen
+    if(state.hero.ultCooldown>0) state.hero.ultCooldown = Math.max(0, state.hero.ultCooldown - dt); if(state.hero.skills.regen) state.hero.energy = Math.min(state.hero.maxEnergy, state.hero.energy + 6*dt);
+  }
+  render(); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function onEnemyKilled(enemy){ const gain = Math.max(5, Math.floor(enemy.reward/2)); state.hero.exp += gain; if(state.hero.exp >= state.hero.expToLvl){ state.hero.exp -= state.hero.expToLvl; state.hero.lvl++; state.hero.expToLvl = Math.floor(state.hero.expToLvl * 1.4); state.hero.maxHp += 20; state.hero.hp = state.hero.maxHp; log('Hero awansował na poziom '+state.hero.lvl); } }
+
+// rendering
+function render(){ ctx.clearRect(0,0,canvas.width,canvas.height);
+  // grid
+  for(let r=0;r<ROWS;r++){ for(let c=0;c<COLS;c++){ const x=c*TILE, y=r*TILE; if(isOnPath(c,r)){ ctx.fillStyle='#163746'; ctx.fillRect(x,y,TILE,TILE); } else { ctx.fillStyle='#072333'; ctx.fillRect(x,y,TILE,TILE); } ctx.strokeStyle='rgba(255,255,255,0.02)'; ctx.strokeRect(x,y,TILE,TILE); } }
+  // path line
+  ctx.beginPath(); for(let i=0;i<PATH.length;i++){ const p=PATH[i]; const cx=(p.x+0.5)*TILE, cy=(p.y+0.5)*TILE; if(i===0) ctx.moveTo(cx,cy); else ctx.lineTo(cx,cy); } ctx.strokeStyle='rgba(255,255,255,0.06)'; ctx.lineWidth=6; ctx.stroke();
+
+  // towers
+  for(const t of state.towers){ const x=(t.tx+0.5)*TILE, y=(t.ty+0.5)*TILE; ctx.save(); ctx.translate(x,y); ctx.fillStyle='#6ee7b7'; ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.fillRect(-12,16,24,6); ctx.restore(); }
+
+  // enemies
+  for(const e of state.enemies){ ctx.save(); ctx.translate(e.x,e.y); if(e.type==='boss'){ ctx.fillStyle='#f97316'; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill(); } else if(e.type==='fast'){ ctx.fillStyle='#60a5fa'; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill(); } else if(e.type==='tank'){ ctx.fillStyle='#ef4444'; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill(); } else { ctx.fillStyle='#10b981'; ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill(); } ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(-e.r,-e.r-8,e.r*2,6); ctx.fillStyle='#10b981'; ctx.fillRect(-e.r,-e.r-8,(e.hp/e.maxHp)*e.r*2,6); ctx.restore(); }
+
+  // bullets
+  ctx.fillStyle='#ffd60a'; for(const b of state.bullets){ ctx.beginPath(); ctx.arc(b.x,b.y,4,0,Math.PI*2); ctx.fill(); }
+  // particles
+  for(const p of state.particles){ ctx.globalAlpha = Math.max(0,Math.min(1,p.ttl)); ctx.fillStyle = p.color || '#ffd60a'; ctx.beginPath(); ctx.arc(p.x,p.y,3,0,Math.PI*2); ctx.fill(); ctx.globalAlpha = 1; }
+}
+
+// UI helpers
+function log(txt){ const d=document.createElement('div'); d.textContent='['+new Date().toLocaleTimeString()+'] '+txt; UI.log.prepend(d); }
+function updateUI(){ UI.gold.textContent = Math.floor(state.gold); UI.wave.textContent = state.wave; UI.lives.textContent = state.lives; document.getElementById('speed').textContent = state.speed+'x'; document.getElementById('heroName').textContent = state.hero.name; document.getElementById('heroLvl').textContent = state.hero.lvl; document.getElementById('heroExp').textContent = state.hero.exp + '/' + state.hero.expToLvl; document.getElementById('heroHp').textContent = Math.floor(state.hero.hp); document.getElementById('heroMaxHp').textContent = Math.floor(state.hero.maxHp); document.getElementById('heroEnergy').textContent = Math.floor(state.hero.energy); document.getElementById('heroUltCd').textContent = Math.ceil(state.hero.ultCooldown)+'s'; }
+updateUI();
+
+// save/load
+const SAVE_KEY = 'td_full_v1';
+document.getElementById('saveBtn').onclick = ()=>{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); log('Zapisano'); };
+document.getElementById('loadBtn').onclick = ()=>{ const raw=localStorage.getItem(SAVE_KEY); if(!raw){ log('Brak zapisu'); return } state = JSON.parse(raw); updateUI(); log('Wczytano'); };
+document.getElementById('exportBtn').onclick = ()=>{ const txt = btoa(JSON.stringify(state)); prompt('Skopiuj:', txt); };
+document.getElementById('importBtn').onclick = ()=>{ const txt = prompt('Wklej zapis (base64):'); if(!txt) return; try{ state = JSON.parse(atob(txt)); updateUI(); log('Import OK'); }catch(e){ log('Błąd importu'); } };
+
+// reset and controls
+document.getElementById('resetBtn').onclick = ()=>{ if(confirm('Resetować grę?')) location.reload(); };
+document.getElementById('pauseBtn').onclick = ()=>{ state.paused = !state.paused; document.getElementById('pauseBtn').textContent = state.paused? 'Wznów' : 'Pauza'; };
+
+// hero upgrades
+document.getElementById('buyRegen').onclick = ()=>{ if(state.gold<200 || state.hero.skills.regen) return log('Nie można kupić'); state.gold -=200; state.hero.skills.regen=1; log('Kupiono Regenerację'); updateUI(); };
+document.getElementById('buyDash').onclick = ()=>{ if(state.gold<400 || state.hero.skills.dash) return log('Nie można kupić'); state.gold -=400; state.hero.skills.dash=1; state.hero.maxEnergy +=40; log('Kupiono Dash'); updateUI(); };
+document.getElementById('buyAura').onclick = ()=>{ if(state.gold<600 || state.hero.skills.aura) return log('Nie można kupić'); state.gold -=600; state.hero.skills.aura=1; log('Kupiono Aura'); updateUI(); };
+
+// global upgrades
+document.getElementById('upRange').onclick = ()=>{ if(state.gold<120) return log('Za mało złota'); state.gold -=120; state.upgrades.range++; log('Kupiono: Zasięg +15%'); updateUI(); };
+document.getElementById('upDmg').onclick = ()=>{ if(state.gold<180) return log('Za mało złota'); state.gold -=180; state.upgrades.dmg++; log('Kupiono: DMG +20%'); updateUI(); };
+document.getElementById('upRate').onclick = ()=>{ if(state.gold<220) return log('Za mało złota'); state.gold -=220; state.upgrades.rate++; log('Kupiono: Szybkość +10%'); updateUI(); };
+
+// skins placeholders
+const skinsNode = document.getElementById('skins'); ['Default','Camo','Golden','Neon'].forEach((s,idx)=>{ const el=document.createElement('div'); el.className='skin' + (idx===0?' sel':''); el.textContent=s[0]; el.title=s; el.onclick = ()=>{ document.querySelectorAll('.skin').forEach(n=>n.classList.remove('sel')); el.classList.add('sel'); log('Wybrano skórkę: '+s); }; skinsNode.appendChild(el); });
+
+// keyboard shortcuts 1-5 build
+window.addEventListener('keydown', e=>{ if(e.key>='1' && e.key<='5'){ const idx = parseInt(e.key)-1; if(TOWERS[idx]) selectPlace(TOWERS[idx].id); } if(e.key===' '){ startWave(); } if(e.key.toLowerCase()==='e'){ if(heroUseUlt()) updateUI(); } });
+
+// autosave
+setInterval(()=>{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }, 15000);
+
+// initial UI update and render
+updateUI(); render();
+
+</script>
+</body>
+</html>

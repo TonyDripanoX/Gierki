@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Quiz HTML + CSS</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #111;
+  color: #fff;
+  padding: 20px;
+  max-width: 600px;
+  margin: auto;
+}
+h1 {
+  text-align: center;
+  color: #0af;
+}
+.question {
+  background: #222;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+label {
+  display: block;
+  margin: 6px 0;
+  cursor: pointer;
+}
+input[type="radio"] {
+  accent-color: #0af;
+}
+.correct, .wrong {
+  display: none;
+  font-weight: bold;
+  margin-top: 8px;
+}
+.correct { color: lime; }
+.wrong { color: red; }
+
+/* Pokazywanie odpowiedzi po zaznaczeniu */
+.q1 input[value="a"]:checked ~ .correct,
+.q1 input[value="b"]:checked ~ .wrong,
+.q1 input[value="c"]:checked ~ .wrong {
+  display: block;
+}
+
+.q2 input[value="b"]:checked ~ .correct,
+.q2 input[value="a"]:checked ~ .wrong,
+.q2 input[value="c"]:checked ~ .wrong {
+  display: block;
+}
+
+.q3 input[value="c"]:checked ~ .correct,
+.q3 input[value="a"]:checked ~ .wrong,
+.q3 input[value="b"]:checked ~ .wrong {
+  display: block;
+}
+
+.q4 input[value="a"]:checked ~ .correct,
+.q4 input[value="b"]:checked ~ .wrong,
+.q4 input[value="c"]:checked ~ .wrong {
+  display: block;
+}
+
+.q5 input[value="c"]:checked ~ .correct,
+.q5 input[value="a"]:checked ~ .wrong,
+.q5 input[value="b"]:checked ~ .wrong {
+  display: block;
+}
+</style>
+</head>
+<body>
+
+<h1>Quiz o Polsce 🇵🇱</h1>
+
+<!-- Pytanie 1 -->
+<div class="question q1">
+  <h3>1️⃣ Stolica Polski to...</h3>
+  <label><input type="radio" name="q1" value="a"> Warszawa</label>
+  <label><input type="radio" name="q1" value="b"> Kraków</label>
+  <label><input type="radio" name="q1" value="c"> Gdańsk</label>
+  <div class="correct">✅ Dobrze! Warszawa jest stolicą Polski.</div>
+  <div class="wrong">❌ Źle! Spróbuj jeszcze raz.</div>
+</div>
+
+<!-- Pytanie 2 -->
+<div class="question q2">
+  <h3>2️⃣ Największe jezioro w Polsce to...</h3>
+  <label><input type="radio" name="q2" value="a"> Jezioro Zegrzyńskie</label>
+  <label><input type="radio" name="q2" value="b"> Śniardwy</label>
+  <label><input type="radio" name="q2" value="c"> Mamry</label>
+  <div class="correct">✅ Dobrze! Śniardwy to największe jezioro w Polsce.</div>
+  <div class="wrong">❌ Źle!</div>
+</div>
+
+<!-- Pytanie 3 -->
+<div class="question q3">
+  <h3>3️⃣ Gdzie znajduje się Wawel?</h3>
+  <label><input type="radio" name="q3" value="a"> W Warszawie</label>
+  <label><input type="radio" name="q3" value="b"> W Poznaniu</label>
+  <label><input type="radio" name="q3" value="c"> W Krakowie</label>
+  <div class="correct">✅ Tak! Wawel leży w Krakowie.</div>
+  <div class="wrong">❌ Nie, to nie to miasto.</div>
+</div>
+
+<!-- Pytanie 4 -->
+<div class="question q4">
+  <h3>4️⃣ Jakie morze leży na północy Polski?</h3>
+  <label><input type="radio" name="q4" value="a"> Bałtyckie</label>
+  <label><input type="radio" name="q4" value="b"> Czarne</label>
+  <label><input type="radio" name="q4" value="c"> Adriatyckie</label>
+  <div class="correct">✅ Dobrze! Polska leży nad Morzem Bałtyckim.</div>
+  <div class="wrong">❌ Źle, to inne morze!</div>
+</div>
+
+<!-- Pytanie 5 -->
+<div class="question q5">
+  <h3>5️⃣ Najwyższe góry w Polsce to...</h3>
+  <label><input type="radio" name="q5" value="a"> Bieszczady</label>
+  <label><input type="radio" name="q5" value="b"> Sudety</label>
+  <label><input type="radio" name="q5" value="c"> Tatry</label>
+  <div class="correct">✅ Tak! Tatry są najwyższe w Polsce.</div>
+  <div class="wrong">❌ Nie te góry.</div>
+</div>
+
+</body>
+</html>
